@@ -1,0 +1,23 @@
+[project]
+name = "vf-director"
+version = "0.1.0"
+description = "LLM Director: raw docs + direction brief -> structured video storyboard"
+requires-python = ">=3.11"
+dependencies = [
+  "vf-contracts",
+  "anthropic>=2.15",
+  "httpx>=0.27",
+  "pypdf>=5",
+  "pillow>=10",
+  "pydantic>=2.7",
+]
+
+[project.scripts]
+vf-director = "director.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["director"]

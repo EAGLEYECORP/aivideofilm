@@ -1,0 +1,48 @@
+# Burst GPU worker: Kokoro / F5-TTS, faster-whisper, LTX-Video / Wan 2.2,
+# LivePortrait + lip-sync, FFmpeg. Build from the repo root:
+#   docker build -f services/gpu-worker/Dockerfile.gpu -t videofactory-gpu-worker .
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/models/hf \
+    VF_SCRATCH_DIR=/scratch
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3.11 python3.11-venv python3-pip git ffmpeg espeak-ng libsndfile1 \
+      fonts-inter fonts-dejavu-core ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -sf /usr/bin/python3.11 /usr/local/bin/python
+
+RUN python -m pip install --upgrade pip && \
+    python -m pip install torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 \
+      --index-url https://download.pytorch.org/whl/cu124
+
+# Model runtimes
+RUN python -m pip install \
+      "diffusers>=0.35" "transformers>=4.46" accelerate sentencepiece imageio[ffmpeg] \
+      "kokoro>=0.9" soundfile misaki[en] \
+      f5-tts \
+      "faster-whisper>=1.1" \
+      runpod httpx pillow numpy pydantic
+
+# LivePortrait (driving-video portrait animation) + lip-sync wrapper.
+RUN git clone --depth 1 https://github.com/KwaiVGI/LivePortrait /opt/LivePortrait && \
+    python -m pip install -r /opt/LivePortrait/requirements.txt
+# Provide /opt/lipsync/run.py (MuseTalk/LatentSync wrapper) and the neutral driving clip
+# in your build context; see worker/engines/presenter.py.
+COPY services/gpu-worker/third_party/ /opt/
+
+# Optional: bake weights into the image to cut cold starts (~minutes -> seconds).
+# Prefer a RunPod network volume mounted at /models for multi-GB weights.
+# RUN python -c "from huggingface_hub import snapshot_download as s; s('Lightricks/LTX-Video'); s('hexgrad/Kokoro-82M')"
+
+WORKDIR /app
+COPY packages/contracts /app/packages/contracts
+COPY services/gpu-worker /app/services/gpu-worker
+RUN python -m pip install -e /app/packages/contracts && \
+    python -m pip install -e /app/services/gpu-worker && \
+    mkdir -p /scratch
+
+CMD ["python", "-m", "worker.handler"]
