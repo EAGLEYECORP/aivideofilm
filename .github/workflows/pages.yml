@@ -1,0 +1,52 @@
+name: pages
+# Static marketing site + client app shell on GitHub Pages.
+# Optional repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   API_URL                   public FastAPI URL; when set, the project app pages are enabled
+#   CONCIERGE_PAYMENT_LINK    Stripe Payment Link shown on the landing page
+#   INTAKE_FORM_URL           intake form for "Start a project"
+on:
+  push:
+    branches: [ccr-4c36a28f-cl65lk]   # the repository's default branch
+    paths: ["apps/web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - run: npm run build
+        env:
+          STATIC_EXPORT: "1"
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_API_URL: ${{ vars.API_URL }}
+          NEXT_PUBLIC_CONCIERGE_PAYMENT_LINK: ${{ vars.CONCIERGE_PAYMENT_LINK }}
+          NEXT_PUBLIC_INTAKE_FORM_URL: ${{ vars.INTAKE_FORM_URL }}
+      - run: touch out/.nojekyll   # serve the _next/ folder as-is
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: apps/web/out }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

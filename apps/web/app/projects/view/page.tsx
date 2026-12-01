@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { Button, Card, StatusBadge } from "@/components/ui";
 import { api, type Project } from "@/lib/api";
 
@@ -18,8 +19,8 @@ type Delivery = {
 
 const ACTIVE = new Set(["directing", "preview_rendering", "queued", "rendering", "assembling"]);
 
-export default function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+function ProjectPage() {
+  const id = useSearchParams().get("id") ?? "";
   const [project, setProject] = useState<Project | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [delivery, setDelivery] = useState<Delivery | null>(null);
@@ -58,7 +59,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       {["storyboard_ready", "preview_rendering", "preview_ready", "awaiting_payment"].includes(project.status) && (
         <Card className="flex items-center justify-between">
           <p>Your storyboard is ready for review.</p>
-          <Link href={`/projects/${id}/storyboard`}>
+          <Link href={`/projects/storyboard?id=${id}`}>
             <Button>Review storyboard</Button>
           </Link>
         </Card>
@@ -100,11 +101,19 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
               </div>
             ))}
           </div>
-          <Link href={`/projects/${id}/storyboard`} className="text-sm underline">
+          <Link href={`/projects/storyboard?id=${id}`} className="text-sm underline">
             Edit script & re-render changed segments
           </Link>
         </Card>
       )}
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <ProjectPage />
+    </Suspense>
   );
 }

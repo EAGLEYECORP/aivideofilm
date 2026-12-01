@@ -95,8 +95,8 @@ def create_checkout(db: Session, org: Organization, project: Project) -> str:
         "metadata": {"org_id": org.id, "project_id": project.id, "invoice_id": inv.id,
                      "storyboard_version": str(project.storyboard_version)},
         "payment_intent_data": {"metadata": {"invoice_id": inv.id, "project_id": project.id}},
-        "success_url": f"{settings.web_url}/projects/{project.id}?paid=1",
-        "cancel_url": f"{settings.web_url}/projects/{project.id}/storyboard?cancelled=1",
+        "success_url": f"{settings.web_url}/projects/view/?id={project.id}&paid=1",
+        "cancel_url": f"{settings.web_url}/projects/storyboard/?id={project.id}&cancelled=1",
         "expires_at": int(datetime.now(timezone.utc).timestamp()) + 3600,
     }, options={"idempotency_key": f"checkout-{inv.id}"})
     inv.stripe_checkout_session_id = session.id

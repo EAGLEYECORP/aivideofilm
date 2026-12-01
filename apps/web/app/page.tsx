@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, Card, Input, Label } from "@/components/ui";
-import { api, usd, type Quote } from "@/lib/api";
+import { APP_ENABLED, usd } from "@/lib/api";
+import { localQuote } from "@/lib/pricing";
 
 const PAYMENT_LINK = process.env.NEXT_PUBLIC_CONCIERGE_PAYMENT_LINK;
 const INTAKE_URL = process.env.NEXT_PUBLIC_INTAKE_FORM_URL;
@@ -22,19 +23,7 @@ const TIERS = [
 ];
 
 function useQuote(minutes: number, languages: number, addons = false) {
-  const [q, setQ] = useState<Quote | null>(null);
-  useEffect(() => {
-    const t = setTimeout(() => {
-      api<Quote>("/quote", {
-        method: "POST",
-        body: JSON.stringify({ target_minutes: minutes, languages, custom_voice: addons, custom_avatar: addons }),
-      })
-        .then(setQ)
-        .catch(() => setQ(null));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [minutes, languages, addons]);
-  return q;
+  return useMemo(() => localQuote(minutes, languages, addons, addons), [minutes, languages, addons]);
 }
 
 function TierCard({ t }: { t: (typeof TIERS)[number] }) {
@@ -66,17 +55,23 @@ export default function Landing() {
             every line, and we render modular, captioned 1080p video without anyone editing it by hand.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            {INTAKE_URL && (
+            {INTAKE_URL ? (
               <a href={INTAKE_URL}>
                 <Button>Start a project</Button>
               </a>
+            ) : (
+              <a href="#pricing">
+                <Button>See pricing</Button>
+              </a>
             )}
-            <Link href="/projects/new">
-              <Button variant="outline">I have an API key</Button>
-            </Link>
+            {APP_ENABLED && (
+              <Link href="/projects/new">
+                <Button variant="outline">I have an API key</Button>
+              </Link>
+            )}
           </div>
         </div>
-        <Card>
+        <Card id="pricing">
           <h2 className="font-semibold">Price your project</h2>
           <div className="mt-4 space-y-4">
             <div>

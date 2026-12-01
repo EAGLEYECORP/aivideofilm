@@ -1,6 +1,7 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, Input, StatusBadge, Textarea } from "@/components/ui";
 import { api, usd, type LexiconRule, type Project, type Quote, type Segment, type Storyboard } from "@/lib/api";
 
@@ -79,8 +80,8 @@ function LexiconRow({ projectId, rule, onChange }: { projectId: string; rule: Le
   );
 }
 
-export default function StoryboardPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+function StoryboardPage() {
+  const id = useSearchParams().get("id") ?? "";
   const [project, setProject] = useState<Project | null>(null);
   const [lang, setLang] = useState<string | null>(null);
   const [sb, setSb] = useState<Storyboard | null>(null);
@@ -217,5 +218,13 @@ export default function StoryboardPage({ params }: { params: Promise<{ id: strin
         {err && <p className="text-sm text-red-600">{err}</p>}
       </div>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <StoryboardPage />
+    </Suspense>
   );
 }

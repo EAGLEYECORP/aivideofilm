@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { APP_ENABLED } from "@/lib/api";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,10 +18,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="font-semibold tracking-tight">
               VideoFactory
             </Link>
-            <div className="flex gap-4 text-sm text-slate-600">
-              <Link href="/projects">Projects</Link>
-              <Link href="/connect">API key</Link>
-            </div>
+            {APP_ENABLED && (
+              <div className="flex gap-4 text-sm text-slate-600">
+                <Link href="/projects">Projects</Link>
+                <Link href="/connect">API key</Link>
+              </div>
+            )}
           </nav>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>

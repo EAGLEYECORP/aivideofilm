@@ -1,7 +1,9 @@
 // Thin client for the FastAPI backend. MVP auth: org API key kept in localStorage.
 // Replace with session auth (e.g. Clerk/Auth.js + server-side key exchange) before self-serve launch.
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// Empty on the static GitHub Pages build: the marketing site works, the app pages explain they need the API.
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+export const APP_ENABLED = API_URL !== "";
 const KEY = "vf_api_key";
 
 export function getKey(): string | null {

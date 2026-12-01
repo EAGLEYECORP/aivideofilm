@@ -99,7 +99,7 @@ function NewProject() {
   const direct = () =>
     run(async () => {
       await api(`/projects/${projectId}/direct`, { method: "POST" });
-      router.push(`/projects/${projectId}`);
+      router.push(`/projects/view?id=${projectId}`);
     });
 
   if (!projectId)
