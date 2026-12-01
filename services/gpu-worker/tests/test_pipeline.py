@@ -106,6 +106,7 @@ def test_render_all_templates_cache_and_assemble(tmp_path):
             capture_output=True, text=True).stdout)["streams"]
         v = next(x for x in streams if x["codec_type"] == "video")
         assert (v["width"], v["height"], v["pix_fmt"]) == (1920, 1080, "yuv420p")
+        assert v.get("color_range") == "tv" and v.get("color_space") == "bt709"
         cues = fx.parse_srt((store / f"seg/{s.segment_hash}.srt").read_text())
         assert cues and cues[0][0] >= fx.LEAD_IN_S - 0.01
     # Scratch purged

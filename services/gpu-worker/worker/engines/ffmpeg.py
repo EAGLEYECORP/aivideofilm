@@ -24,7 +24,10 @@ TARGET_LUFS, TARGET_TP, TARGET_LRA = -16.0, -1.5, 11.0
 
 VIDEO_ARGS = ["-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-preset",
               os.environ.get("VF_X264_PRESET", "veryfast"), "-crf", "20", "-r", str(FPS),
-              "-g", str(FPS * 2), "-keyint_min", str(FPS * 2), "-sc_threshold", "0"]
+              "-g", str(FPS * 2), "-keyint_min", str(FPS * 2), "-sc_threshold", "0",
+              # JPEG sources decode as full-range (yuvj420p); always deliver limited-range BT.709
+              # so every segment matches for stream-copy concat and players show correct blacks.
+              "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 AUDIO_ARGS = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
 
 FONT_CANDIDATES = {
@@ -306,7 +309,8 @@ def compose_segment(visual: Path, narration_wav: Path, out: Path, *, srt: Option
         srt_path = str(srt).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
         chains.append(f"{last}subtitles='{srt_path}':force_style='{style}'[vsub]")
         last = "[vsub]"
-    chains.append(f"{last}tpad=stop_mode=clone:stop_duration=1,trim=duration={total:.3f},setpts=PTS-STARTPTS[vout]")
+    chains.append(f"{last}tpad=stop_mode=clone:stop_duration=1,trim=duration={total:.3f},setpts=PTS-STARTPTS,"
+                  f"scale=out_range=tv:out_color_matrix=bt709,format=yuv420p[vout]")
     lead_ms = int(LEAD_IN_S * 1000)
     chains.append(f"[1:a]aresample=48000,aformat=channel_layouts=stereo,adelay={lead_ms}|{lead_ms},"
                   f"apad=whole_dur={total:.3f}[aout]")
