@@ -14,3 +14,4 @@ apps/web/next-env.d.ts
 director-out/
 out/
 cache/
+celerybeat-schedule*
