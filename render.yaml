@@ -1,0 +1,124 @@
+# Render Blueprint: API + Celery worker + Postgres + Redis (Key Value).
+# Deploy: Render dashboard -> New -> Blueprint -> pick this repo/branch. See deploy/RENDER.md.
+#
+# Rendering starts in "local + mock" mode (the worker renders with FFmpeg stand-ins, no GPU),
+# so the whole flow works end to end on day one. Switch GPU_PROVIDER to runpod once the
+# RunPod endpoint exists.
+
+envVarGroups:
+  - name: videofactory-shared
+    envVars:
+      # Generated once by Render and shared by the API and the worker.
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: VF_CALLBACK_SECRET
+        generateValue: true
+      # Public URLs. Change these if Render gives the API a different hostname.
+      - key: PUBLIC_API_URL
+        value: https://videofactory-api.onrender.com
+      - key: WEB_URL
+        value: https://eagleyecorp.github.io/aivideofilm
+      # Storage: Cloudflare R2 (S3 API). Local disk can't work here: the API and worker
+      # are separate machines with ephemeral disks.
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: BUCKET_US
+        value: videofactory-us
+      - key: BUCKET_EU
+        value: videofactory-eu
+      - key: AWS_DEFAULT_REGION
+        value: auto
+      # Rendering
+      - key: GPU_PROVIDER
+        value: local
+      - key: VF_ENGINE_MODE
+        value: mock
+      - key: VF_X264_PRESET
+        value: veryfast
+      - key: DIRECTOR_MODEL
+        value: claude-opus-5-5
+      - key: MAX_PREVIEWS
+        value: "3"
+      - key: PREVIEW_SEGMENTS
+        value: "2"
+
+services:
+  - type: web
+    name: videofactory-api
+    runtime: docker
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: .
+    plan: starter
+    region: oregon
+    healthCheckPath: /healthz
+    autoDeploy: true
+    buildFilter:
+      paths: ["services/**", "packages/**", "render.yaml"]
+    envVars:
+      - fromGroup: videofactory-shared
+      - key: DATABASE_URL
+        fromDatabase: { name: videofactory-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: videofactory-redis, property: connectionString }
+      # Entered in the dashboard when the Blueprint is created.
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ENDPOINT_URL_EU
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+
+  - type: worker
+    name: videofactory-worker
+    runtime: docker
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A app.tasks.celery_app worker -B --loglevel=INFO --concurrency=1
+    plan: starter
+    region: oregon
+    autoDeploy: true
+    buildFilter:
+      paths: ["services/**", "packages/**", "render.yaml"]
+    envVars:
+      - fromGroup: videofactory-shared
+      - key: DATABASE_URL
+        fromDatabase: { name: videofactory-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: videofactory-redis, property: connectionString }
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ENDPOINT_URL_EU
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: RUNPOD_API_KEY
+        sync: false
+      - key: RUNPOD_ENDPOINT_ID_US
+        sync: false
+      - key: RUNPOD_ENDPOINT_ID_EU
+        sync: false
+
+  - type: keyvalue
+    name: videofactory-redis
+    plan: free
+    region: oregon
+    maxmemoryPolicy: noeviction   # Celery must never lose queued tasks
+    ipAllowList: []               # internal connections only
+
+databases:
+  - name: videofactory-db
+    plan: basic-256mb
+    region: oregon
+    databaseName: videofactory
+    user: vf
+    ipAllowList: []

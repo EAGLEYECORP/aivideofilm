@@ -10,4 +10,5 @@ COPY services/gpu-worker services/gpu-worker
 COPY services/api services/api
 RUN pip install --no-cache-dir -e packages/contracts -e services/director -e services/gpu-worker -e services/api
 WORKDIR /app/services/api
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Hosts like Render/Fly inject $PORT; default to 8000 locally.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

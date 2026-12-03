@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 
 
@@ -8,13 +9,33 @@ def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default)
 
 
+def normalize_db_url(url: str) -> str:
+    """Hosted Postgres (Render, Heroku, Fly) hands out postgres:// URLs; SQLAlchemy needs the driver."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+def cors_origins(web_url: str, extra: str) -> list[str]:
+    """Browsers send the bare origin (no path), so https://x.github.io/repo -> https://x.github.io."""
+    out = []
+    for u in [web_url, *extra.split(",")]:
+        m = re.match(r"^(https?://[^/]+)", u.strip())
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
 @dataclass(frozen=True)
 class Settings:
-    database_url: str = field(default_factory=lambda: _env("DATABASE_URL", "sqlite:///./dev.db"))
+    database_url: str = field(default_factory=lambda: normalize_db_url(_env("DATABASE_URL", "sqlite:///./dev.db")))
     redis_url: str = field(default_factory=lambda: _env("REDIS_URL", "redis://localhost:6379/0"))
     celery_eager: bool = field(default_factory=lambda: _env("CELERY_ALWAYS_EAGER") == "1")
     public_api_url: str = field(default_factory=lambda: _env("PUBLIC_API_URL", "http://localhost:8000"))
-    web_url: str = field(default_factory=lambda: _env("WEB_URL", "http://localhost:3000"))
+    web_url: str = field(default_factory=lambda: _env("WEB_URL", "http://localhost:3000").rstrip("/"))
+    cors_origins: list[str] = field(default_factory=lambda: cors_origins(_env("WEB_URL", "http://localhost:3000"),
+                                                                         _env("CORS_ORIGINS")))
 
     # Storage: "s3" (R2/S3) or "local" (dev/tests). One bucket per data region.
     storage_backend: str = field(default_factory=lambda: _env("STORAGE_BACKEND", "local"))

@@ -114,6 +114,11 @@ python -m worker.build_all client/storyboard.en.json --assets client/assets \
 Set `NEXT_PUBLIC_CONCIERGE_PAYMENT_LINK` / `NEXT_PUBLIC_INTAKE_FORM_URL` and the landing page shows the
 Stripe Payment Link and intake form buttons.
 
+### Hosting
+- **Web:** GitHub Pages (static export), deployed by `.github/workflows/pages.yml`.
+- **API + worker + Postgres + Redis:** Render Blueprint (`render.yaml`). For step-by-step setup (R2, secrets, first org,
+  connecting the site, Stripe webhook, switching to RunPod), see [`deploy/RENDER.md`](deploy/RENDER.md).
+
 ## Not done yet: decisions and work left for you
 - **Presenter lip-sync**: LivePortrait animates a photo from a *driving video*; it does not lip-sync to audio. The worker chains LivePortrait with an audio-driven lip-sync model (MuseTalk or LatentSync) through `VF_LIPSYNC_CMD`. Pick the model, check its license for commercial use, and add the wrapper plus a licensed driving clip under `services/gpu-worker/third_party/`.
 - **Real model runs are untested here**: Kokoro, F5-TTS, faster-whisper, LTX-Video/Wan 2.2 and LivePortrait calls follow their documented APIs but have only run in mock mode. Do one real GPU run before the first client. Kokoro doesn't support German; use F5-TTS there. Kokoro's phoneme alphabet is IPA-like but not exact, which the audio preview is there to catch.
